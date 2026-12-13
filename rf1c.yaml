@@ -65,7 +65,7 @@ sensor:
         input: true
         pullup: true
     internal_filter: 100ms
-    device_class: gas
+    device_class: volume_flow_rate
     unit_of_measurement: "m³/min"
     icon: "mdi:fire"
     accuracy_decimals: 3
