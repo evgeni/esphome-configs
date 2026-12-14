@@ -56,6 +56,25 @@ sensor:
     filters:
       - multiply: 0.0001
 
+  - platform: sml
+    name: "Total energy to grid"
+    obis_code: "1-0:2.8.0"
+    unit_of_measurement: kWh
+    accuracy_decimals: 1
+    device_class: energy
+    state_class: total_increasing
+    # After setting INF=on, 2.8.0 returns dWh (yes, 1/10Wh), not kWh, convert
+    filters:
+      - multiply: 0.0001
+
+  - platform: sml
+    name: "Current power"
+    obis_code: "1-0:16.7.0"
+    unit_of_measurement: W
+    accuracy_decimals: 1
+    device_class: power
+    state_class: measurement
+
 text_sensor:
   - platform: version
     name: "ESPHome Version"
