@@ -148,6 +148,9 @@ sensor:
     update_interval: 60s
     entity_category: "diagnostic"
 
+  - platform: internal_temperature
+    name: "Internal Temperature"
+
   - platform: bl0942
     id: bl0942_sensor
     update_interval: 1s
