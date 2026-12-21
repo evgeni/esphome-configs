@@ -1,9 +1,9 @@
 substitutions:
   # Default name
   name: "athom-smart-plug-v5"
-  # Default friendly name   
+  # Default friendly name
   friendly_name: "Athom Plug V5"
-  # Allows ESP device to be automatically linked to an 'Area' in Home Assistant. Typically used for areas such as 'Lounge Room', 'Kitchen' etc  
+  # Allows ESP device to be automatically linked to an 'Area' in Home Assistant. Typically used for areas such as 'Lounge Room', 'Kitchen' etc
   room: ""
   # Description as appears in ESPHome & top of webserver page
   device_description: "athom esp32-c5 power monitoring smart plug"
@@ -17,22 +17,8 @@ substitutions:
   sensor_update_interval: 10s
   # Current Limit in Amps. AU Plug = 10. IL, BR, EU, UK, US Plug = 16.
   current_limit : "16"
-  # Define a domain for this device to use. i.e. iot.home.lan (so device will appear as athom-smart-plug-v2.iot.home.lan in DNS/DHCP logs)
-  dns_domain: ".local"
-  # Set timezone of the smart plug. Useful if the plug is in a location different to the HA server. Can be entered in unix Country/Area format (i.e. "Australia/Sydney")
-  timezone: ""
-  # Set the duration between the sntp service polling ntp.org servers for an update
-  sntp_update_interval: 6h
-  # Network time servers for your region, enter from lowest to highest priority. To use local servers update as per zones or countries at: https://www.ntppool.org/zone/@
-  sntp_server_1: "0.pool.ntp.org"
-  sntp_server_2: "1.pool.ntp.org"
-  sntp_server_3: "2.pool.ntp.org"  
-  # Enables faster network connections, with last connected SSID being connected to and no full scan for SSID being undertaken
-  wifi_fast_connect: "false"
   # Define logging level: NONE, ERROR, WARN, INFO, DEBUG (Default), VERBOSE, VERY_VERBOSE
-  log_level: "DEBUG"
-  # Enable or disable the use of IPv6 networking on the device
-  ipv6_enable: "false"
+  log_level: "INFO"
   # Power plug icon selection. Change to reflect the type/country of powr plug in use, this will update the power plug icon shown next to the switch
   power_plug_type: "power-socket-eu"  # Options: power-socket-au | power-socket-ch | power-socket-de | power-socket-eu | power-socket-fr | power-socket-it | power-socket-jp | power-socket-uk | power-socket-us |
 
@@ -42,34 +28,12 @@ esphome:
   name: "${name}"
   friendly_name: "${friendly_name}"
   comment: "${device_description}"
-  area: "${room}"  
+  area: "${room}"
   name_add_mac_suffix: true
   min_version: 2026.11.0
   project:
     name: "${project_name}"
     version: "${project_version}"
-  on_boot:
-    - priority: 600
-      then:
-        - select.set_index:
-            id: power_mode
-            index: !lambda |-
-                    return id(restore_mode)-1;
-        - lambda: |-
-              switch(id(restore_mode))
-              {
-              case 1:{
-                      id(relay).turn_off();
-                      break;
-                            }
-              case 2:{
-                      id(relay).turn_on();
-                      break;
-                            }
-              default:{
-                      break;
-                            }
-              }
 
 esp32:
   board: esp32-c5-devkitc1-n4
@@ -92,66 +56,35 @@ preferences:
   id: preferences_component
   flash_write_interval: 5min
 
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  # Enable fallback hotspot (captive portal) in case wifi connection fails
+  ap:
+    ssid: !secret fallback_ssid
+    password: !secret fallback_password
+
+captive_portal:
+
+# Enable Home Assistant API
 api:
-  id: api_component
-  # reboot_timeout: 0s
+  encryption:
+    key: !secret api_key
 
 ota:
   - platform: esphome
-    id: ota_esphome
-  - platform: http_request
-    id: ota_http_request
-    on_begin:
-      - ble.disable:
-    on_error:
-      - ble.enable:
-
-http_request:
-  id: http_request_component
-  verify_ssl: true
-
-update:
-  - platform: http_request
-    id: update_http_request
-    name: "Firmware Update"
-    source: https://athom-tech.github.io/esp32-configs/firmware/athom-smart-plug-v5.manifest.json
+    encryption:
 
 logger:
   id: logger_component
   baud_rate: 0  # 0 Enables logging, but disables serial-port logging to free CPU and memory
   level: ${log_level}
 
-mdns:
-  id: mdns_component
-  disabled: false
-
 web_server:
   id: web_server_component
   port: 80
   version: 3
-
-network:
-  id: network_component
-  enable_ipv6: ${ipv6_enable}
-
-wifi:
-  id: wifi_component
-  # This spawns an AP with the device name and mac address with no password.
-  ap: {}
-  # Allow rapid re-connection to previously connect WiFi SSID, skipping scan of all SSID
-  fast_connect: "${wifi_fast_connect}"
-  # Define dns domain / suffix to add to hostname
-  domain: "${dns_domain}"
-
-captive_portal:
-  id: captive_portal_component
-
-improv_ble:
-  id: improv_ble_component
-  authorizer: none
-
-dashboard_import:
-  package_import_url: github://athom-tech/esp32-configs/athom-smart-plug-v5.yaml
 
 uart:
   rx_pin: GPIO12
@@ -167,32 +100,12 @@ globals:
     restore_value: yes
     initial_value: '0.0'
 
-  - id: restore_mode
-    type: int
-    restore_value: yes
-    initial_value: "2"      # 0 = Always_Off. 1 = Restore_Power_Off. 2 = Always_On.
-
-select:
-  - platform: template
-    name: "Power On State"
-    id: "power_mode"
-    optimistic: true
-    icon: mdi:electric-switch
-    options:
-      - Always Off
-      - Always On
-      - Restore Power Off State
-    on_value:
-      then:
-        - lambda: |-
-            id(restore_mode)=i+1;
-
 binary_sensor:
   - platform: status
     name: "Status"
     id: id_status
     icon: mdi:check-network-outline
-    entity_category: diagnostic    
+    entity_category: diagnostic
 
   - platform: gpio
     pin:
@@ -228,26 +141,12 @@ binary_sensor:
 sensor:
   - platform: uptime
     name: "Uptime Sensor"
-    id: uptime_sensor
-    type:
-      timestamp
     entity_category: "diagnostic"
 
   - platform: wifi_signal
     name: "WiFi Signal dB"
-    id: wifi_signal_db
     update_interval: 60s
     entity_category: "diagnostic"
-
-  - platform: copy
-    source_id: wifi_signal_db
-    name: "WiFi Signal Percent"
-    id: wifi_signal_percent
-    filters:
-      - lambda: return min(max(2 * (x + 100.0), 0.0), 100.0);
-    unit_of_measurement: "Signal %"
-    entity_category: "diagnostic"
-    device_class: ""
 
   - platform: bl0942
     id: bl0942_sensor
@@ -376,50 +275,11 @@ light:
       number: GPIO6
 
 text_sensor:
-  - platform: wifi_info
-    ip_address:
-      name: "IP Address"
-      id: ip_address
-      icon: mdi:ip-network
-      entity_category: diagnostic
-    ssid:
-      name: "Connected SSID"
-      id: ssid
-      icon: mdi:wifi-strength-2
-      entity_category: diagnostic
-    mac_address:
-      name: "Mac Address"
-      id: mac_address
-      icon: mdi:network-pos
-      entity_category: diagnostic
-
-  #  Creates a sensor showing when the device was last restarted
-  - platform: template
-    name: 'Last Restart'
-    id: device_last_restart
-    icon: mdi:clock
-    entity_category: diagnostic
+  - platform: version
+    name: "ESPHome Version"
+    hide_timestamp: true
+    hide_hash: true
 
 time:
-  - platform: sntp
-    id: sntp_time
-  # Define the timezone of the device
-    timezone: "${timezone}"
-  # Change sync interval from default 5min to 6 hours (or as set in substitutions)
-    update_interval: ${sntp_update_interval}
-  # Set specific sntp servers to use
-    servers: 
-      - "${sntp_server_1}"
-      - "${sntp_server_2}"
-      - "${sntp_server_3}"    
-  # Publish the time the device was last restarted
-    on_time_sync:
-      then:
-        # Update last restart time, but only once.
-        - if:
-            condition:
-              lambda: 'return id(device_last_restart).state == "";'
-            then:
-              - text_sensor.template.publish:
-                  id: device_last_restart
-                  state: !lambda 'return id(sntp_time).now().strftime("%a %d %b %Y - %I:%M:%S %p");'
+  - platform: homeassistant
+    id: homeassistant_time
